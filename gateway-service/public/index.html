@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flash Sale | Nike Classic</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f4f4f9; margin: 0; }
+        .card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); text-align: center; max-width: 400px; width: 100%; }
+        h1 { margin: 0 0 10px; color: #333; }
+        .stock { font-size: 48px; font-weight: bold; color: #ff4757; margin: 20px 0; }
+        button { background-color: #2ed573; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; transition: 0.2s; }
+        button:hover { background-color: #27ae60; }
+        button:disabled { background-color: #ced6e0; cursor: not-allowed; }
+        .log { margin-top: 20px; font-size: 14px; color: #747d8c; text-align: left; background: #f1f2f6; padding: 10px; border-radius: 6px; max-height: 150px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>Classic Nike Shoes</h1>
+    <p>Exclusive Flash Sale</p>
+    
+    <div class="stock" id="stock-display">Loading...</div>
+    <div style="margin-bottom: 20px; color: #576574; font-weight: bold;">Items Remaining</div>
+
+    <button id="buy-btn" onclick="buyItem()">BUY NOW</button>
+
+    <div class="log" id="status-log">System Ready...<br></div>
+</div>
+
+<script>
+    const stockDisplay = document.getElementById('stock-display');
+    const buyBtn = document.getElementById('buy-btn');
+    const statusLog = document.getElementById('status-log');
+
+    function logMessage(msg) {
+        statusLog.innerHTML += msg + '<br>';
+        statusLog.scrollTop = statusLog.scrollHeight;
+    }
+
+    // 1. CONNECT TO SERVER-SENT EVENTS
+    const evtSource = new EventSource("/stream");
+
+    evtSource.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        stockDisplay.innerText = data.stock;
+        
+        if (data.stock <= 0) {
+            buyBtn.disabled = true;
+            buyBtn.innerText = "SOLD OUT";
+        } else {
+            buyBtn.disabled = false;
+            buyBtn.innerText = "BUY NOW";
+        }
+    };
+
+    // 2. THE CHECKOUT FUNCTION
+    async function buyItem() {
+        buyBtn.disabled = true;
+        buyBtn.innerText = "Processing...";
+        
+        // Generate a random user ID for testing
+        const userId = "user_" + Math.floor(Math.random() * 10000);
+
+        try {
+            const response = await fetch('/checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                logMessage(`✅ Success! Reserved item for ${userId}. Order: ${result.orderId.substring(0,8)}...`);
+                // We don't manually decrement the frontend UI! 
+                // We wait for the SSE stream to push the new truth to us.
+            } else {
+                logMessage(`❌ Failed: ${result.message}`);
+            }
+        } catch (error) {
+            logMessage(`❌ Error connecting to server.`);
+        }
+    }
+</script>
+
+</body>
+</html>
